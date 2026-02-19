@@ -57,11 +57,16 @@ if not os.path.exists(STATIC_DIR):
 
 async def generate_audio_file(text, voice, filename, rate="0%"):
     try:
+        if not os.path.exists(STATIC_DIR):
+            os.makedirs(STATIC_DIR)
+        file_path = os.path.join(STATIC_DIR, filename)
+        logger.info(f"Generating audio to: {file_path}")
         communicate = edge_tts.Communicate(text, voice, rate=rate)
-        await communicate.save(os.path.join(STATIC_DIR, filename))
+        await communicate.save(file_path)
+        logger.info(f"Audio generated successfully: {file_path}")
         return True
     except Exception as e:
-        logger.error(f"Error generating audio: {e}")
+        logger.error(f"Error generating audio: {e}", exc_info=True)
         return False
 
 
@@ -140,6 +145,20 @@ def handle_message(event):
 
     # 2. Extract Data
     casual_text = data.get("casual", "")
+    
+    # Determine Public URL
+    # On Render, RENDER_EXTERNAL_URL is set automatically.
+    # On local ngrok, we might lack it in this scope, so we fallback or need a better way.
+    # For now, prioritizing Render environment.
+    public_url_base = os.getenv("RENDER_EXTERNAL_URL")
+    if not public_url_base:
+        # Fallback to request.host_url (and ensure https)
+        public_url_base = request.url_root.replace("http://", "https://")
+    
+    if public_url_base.endswith("/"):
+        public_url_base = public_url_base[:-1]
+
+    casual_text = data.get("casual", "")
     formal_text = data.get("formal", "")
     vocab_list = data.get("vocabulary", [])
     tips = data.get("pronunciation_tips", [])
@@ -160,7 +179,7 @@ def handle_message(event):
         casual_filename = f"casual_{uuid.uuid4().hex[:8]}.mp3"
         if loop.run_until_complete(generate_audio_file(casual_text, "en-US-JennyNeural", casual_filename)):
              # Important: HTTPS required for LINE
-             audio_url = f"{PUBLIC_URL}/static/{casual_filename}"
+             audio_url = f"{public_url_base}/static/{casual_filename}"
              # Duration is required, but can be hardcoded for simple implementation if unknown. 
              # Ideally use pydub or mutagen to get duration. LINE accepts strict formats.
              # For simplicity, we assume < 1 min and just provide the file.
@@ -173,7 +192,7 @@ def handle_message(event):
     if formal_text:
         formal_filename = f"formal_{uuid.uuid4().hex[:8]}.mp3"
         if loop.run_until_complete(generate_audio_file(formal_text, "en-US-JennyNeural", formal_filename)):
-             audio_url = f"{PUBLIC_URL}/static/{formal_filename}"
+             audio_url = f"{public_url_base}/static/{formal_filename}"
              messages.append(AudioSendMessage(original_content_url=audio_url, preview_url=audio_url, duration=3000))
              
     # Message 2: Vocab & Tips Text
@@ -196,7 +215,7 @@ def handle_message(event):
         tips_filename = f"tips_{uuid.uuid4().hex[:8]}.mp3"
         # Slower rate for teaching
         if loop.run_until_complete(generate_audio_file(script, "zh-TW-YunJheNeural", tips_filename, rate="-10%")):
-             audio_url = f"{PUBLIC_URL}/static/{tips_filename}"
+             audio_url = f"{public_url_base}/static/{tips_filename}"
              # Teaching audio is usually longer, set duration to 10s (10000ms) as estimate
              messages.append(AudioSendMessage(original_content_url=audio_url, preview_url=audio_url, duration=10000))
              
