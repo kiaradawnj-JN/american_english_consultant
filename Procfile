@@ -1,1 +1,1 @@
-web: gunicorn line_bot_app:app
+web: gunicorn line_bot_app:app --log-file -
