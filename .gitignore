@@ -1,0 +1,19 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables
+.env
+
+# Logs
+*.log
+server.log
+
+# Temporary Audio Files (important to ignore)
+*.mp3
+
+# IDE
+.vscode/
+.idea/
