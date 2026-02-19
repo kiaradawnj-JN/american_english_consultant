@@ -55,19 +55,34 @@ STATIC_DIR = os.path.join(os.getcwd(), "static")
 if not os.path.exists(STATIC_DIR):
     os.makedirs(STATIC_DIR)
 
+from gtts import gTTS
+
 async def generate_audio_file(text, voice, filename, rate="0%"):
+    if not os.path.exists(STATIC_DIR):
+        os.makedirs(STATIC_DIR)
+    file_path = os.path.join(STATIC_DIR, filename)
+    logger.info(f"Generating audio to: {file_path}")
+
+    # Try 1: Edge-TTS (Better Quality & Speed Control)
     try:
-        if not os.path.exists(STATIC_DIR):
-            os.makedirs(STATIC_DIR)
-        file_path = os.path.join(STATIC_DIR, filename)
-        logger.info(f"Generating audio to: {file_path}")
         communicate = edge_tts.Communicate(text, voice, rate=rate)
         await communicate.save(file_path)
-        logger.info(f"Audio generated successfully: {file_path}")
+        logger.info(f"Edge-TTS Audio generated successfully: {file_path}")
         return True
     except Exception as e:
-        logger.error(f"Error generating audio: {e}", exc_info=True)
-        return False
+        logger.warning(f"Edge-TTS failed ({e}), switching to gTTS fallback...", exc_info=True)
+        
+        # Try 2: gTTS (Standard Google TTS, reliable but simplistic)
+        try:
+            # Determining language code based on voice/context
+            lang = 'zh-TW' if "zh-TW" in voice else 'en'
+            tts = gTTS(text=text, lang=lang)
+            tts.save(file_path)
+            logger.info(f"gTTS Audio generated successfully: {file_path}")
+            return True
+        except Exception as e2:
+            logger.error(f"FATAL: Both TTS engines failed. gTTS Error: {e2}", exc_info=True)
+            return False
 
 
 # Generation Config

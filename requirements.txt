@@ -6,3 +6,4 @@ flask
 line-bot-sdk
 gunicorn
 pyngrok
+gTTS
